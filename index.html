@@ -12,7 +12,9 @@
       document.documentElement.setAttribute("data-theme", theme);
     })();
   </script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""
+        onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'">
   <style>
     :root {
       color-scheme: light;
@@ -222,6 +224,81 @@
       border-color: var(--cp-danger);
     }
 
+    .title-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .about-button,
+    .pin-button {
+      width: auto;
+      margin: 0;
+      padding: 6px 14px;
+      color: var(--cp-accent);
+      background: transparent;
+      border: 1px solid var(--cp-accent);
+      font-size: 0.9rem;
+    }
+
+    .about-button:hover,
+    .pin-button:hover,
+    .pin-button.active {
+      color: var(--cp-accent-fg);
+    }
+
+    .pin-button.active {
+      background: var(--cp-accent);
+    }
+
+    .pin-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .pin-info {
+      font-size: 0.8rem;
+      color: var(--cp-text-muted);
+    }
+
+    dialog {
+      max-width: 380px;
+      padding: 24px;
+      color: var(--cp-text);
+      background: var(--cp-surface);
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      box-shadow: var(--cp-shadow);
+    }
+
+    dialog::backdrop {
+      background: var(--cp-overlay);
+    }
+
+    dialog h2 {
+      margin: 0 0 12px;
+      font-size: 1.25rem;
+    }
+
+    dialog dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 16px;
+      margin: 0 0 16px;
+    }
+
+    dialog dt {
+      color: var(--cp-text-muted);
+    }
+
+    dialog dd {
+      margin: 0;
+      font-weight: 600;
+    }
+
     .hint {
       margin-top: 16px;
       font-size: 0.9rem;
@@ -282,6 +359,92 @@
       background: var(--cp-success);
     }
 
+    .pin.edge {
+      background: var(--cp-warning);
+      color: #1a1a1a;
+    }
+
+    .charger-note {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--cp-text-muted);
+    }
+
+    .charger-list {
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+
+    .charger-list li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 8px 10px;
+      background: var(--cp-surface-soft);
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      cursor: pointer;
+      font-size: 0.88rem;
+      line-height: 1.3;
+    }
+
+    .charger-list li:hover,
+    .charger-list li:focus-visible {
+      border-color: var(--cp-accent);
+      outline: none;
+    }
+
+    .charger-list small {
+      display: block;
+      color: var(--cp-text-muted);
+    }
+
+    .dot {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      margin-top: 3px;
+      border-radius: 50%;
+      border: 2px solid var(--cp-surface);
+      box-shadow: 0 0 0 1px var(--cp-border-strong);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--cp-text-muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend .dot {
+      width: 10px;
+      height: 10px;
+      margin: 0;
+    }
+
+    @media (min-width: 861px) {
+      .app {
+        height: 100vh;
+        grid-template-rows: minmax(0, 1fr);
+      }
+
+      main,
+      #map {
+        min-height: 0;
+      }
+    }
+
     @media (max-width: 860px) {
       .app {
         grid-template-columns: 1fr;
@@ -303,19 +466,34 @@
 <body>
   <div class="app">
     <aside>
-      <h1>UK EV Range Map</h1>
-      <p>Enter a UK route and vehicle details to estimate usable range, plot the route, and shade the maximum reachable area from the start postcode.</p>
+      <div class="title-row">
+        <h1>UK EV Range Map</h1>
+        <button id="aboutButton" class="about-button" type="button">About</button>
+      </div>
+      <p>Enter postcodes or drop pins on the map, choose a vehicle, and estimate usable range, plot the route, and shade the maximum reachable area from the start point.</p>
 
       <form id="rangeForm">
-        <label>
-          Start postcode
-          <input id="startPostcode" autocomplete="postal-code" placeholder="e.g. SW1A 1AA" required>
-        </label>
+        <div>
+          <label>
+            Start postcode
+            <input id="startPostcode" autocomplete="postal-code" placeholder="e.g. SW1A 1AA">
+          </label>
+          <div class="pin-row">
+            <button id="startPinButton" class="pin-button" type="button">Drop start pin</button>
+            <span id="startPinInfo" class="pin-info"></span>
+          </div>
+        </div>
 
-        <label>
-          Destination postcode
-          <input id="destinationPostcode" autocomplete="postal-code" placeholder="e.g. EH1 1YZ" required>
-        </label>
+        <div>
+          <label>
+            Destination postcode
+            <input id="destinationPostcode" autocomplete="postal-code" placeholder="e.g. EH1 1YZ">
+          </label>
+          <div class="pin-row">
+            <button id="destinationPinButton" class="pin-button" type="button">Drop destination pin</button>
+            <span id="destinationPinInfo" class="pin-info"></span>
+          </div>
+        </div>
 
         <label>
           Vehicle make / model
@@ -325,6 +503,15 @@
         <label>
           Year of manufacture
           <input id="year" type="number" min="2010" max="2026" step="1" value="2024" required>
+        </label>
+
+        <label>
+          Public chargers to show (if destination is out of range)
+          <select id="chargerSpeed">
+            <option value="50" selected>Rapid &amp; ultra-rapid (50 kW+)</option>
+            <option value="22">Fast and above (22 kW+)</option>
+            <option value="0">Any speed</option>
+          </select>
         </label>
 
         <button id="calculateButton" type="submit">Calculate route and range</button>
@@ -352,8 +539,15 @@
         <div id="status" class="status">Complete the form to calculate the EV range and route.</div>
       </section>
 
-      <p class="hint">The shaded area is clipped to detailed UK and Ireland coastline geometry instead of a perfect circle. Actual drivable reach depends on roads, weather, speed, elevation, payload, battery condition, and charger availability.</p>
-      <p class="api-note">Runtime data: postcodes.io for UK postcode lookup, OSRM for driving routes, OpenStreetMap map tiles, Natural Earth coastline geometry, and indicative manufacturer WLTP ranges for UK-market EVs.</p>
+      <section id="chargerCard" class="card" aria-live="polite" hidden>
+        <strong>Public chargers near the edge of your range</strong>
+        <div id="chargerSummary" class="charger-note"></div>
+        <div id="chargerLegend" class="legend"></div>
+        <ul id="chargerList" class="charger-list"></ul>
+      </section>
+
+      <p class="hint">The green area shows where you can drive within the usable range, measured by road distance from the start (not a straight-line circle) and clipped to the UK and Ireland coastlines. The route, the green area and the charger list all use the same road distances. Actual reach depends on roads, weather, speed, elevation, payload, battery condition, and charger availability.</p>
+      <p class="api-note">Runtime data: postcodes.io for UK postcode lookup, OSRM for driving routes, OpenStreetMap map tiles, OpenStreetMap charge point data via the Overpass API, Natural Earth coastline geometry, and indicative manufacturer WLTP ranges for UK-market EVs.</p>
     </aside>
 
     <main>
@@ -361,10 +555,35 @@
     </main>
   </div>
 
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">About UK EV Range Map</h2>
+    <dl>
+      <dt>Author</dt>
+      <dd>Mark Loudon</dd>
+      <dt>Version</dt>
+      <dd>2.0</dd>
+      <dt>Date created</dt>
+      <dd>10 December 2026</dd>
+    </dl>
+    <button id="aboutClose" type="button">Close</button>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>window.L || document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>');</script>
   <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js" crossorigin=""></script>
+  <script>window.turf || document.write('<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"><\/script>');</script>
   <script>
-    const vehicles = [
+    if (!window.L || !window.turf) {
+      document.getElementById("map").innerHTML =
+        '<p style="padding:24px;font:16px system-ui">The map libraries could not be loaded (blocked network or CDN). ' +
+        'Allow access to unpkg.com or cdn.jsdelivr.net, or open this page directly in your browser.</p>';
+      throw new Error("Leaflet or Turf failed to load");
+    }
+  </script>
+  <script>
+    // Every vehicle from earlier versions of this tool. Entries that are no longer sold new, or whose
+    // specification has changed, stay selectable under "Legacy" so older cars can still be modelled.
+    const previousVehicles = [
       { id: "abarth-500e", label: "Abarth 500e", rangeKm: 265 },
       { id: "alfa-romeo-junior-elettrica", label: "Alfa Romeo Junior Elettrica", rangeKm: 410 },
       { id: "alpine-a290", label: "Alpine A290", rangeKm: 380 },
@@ -502,6 +721,119 @@
       { id: "generic-long-range", label: "Generic long-range EV", rangeKm: 560 }
     ];
 
+    // Updated December 2026. Ranges are manufacturer-claimed combined WLTP figures in km.
+    const stillOnSaleIds = new Set([
+      "abarth-500e", "alfa-romeo-junior-elettrica", "alpine-a290", "audi-a6-sportback-etron", "audi-e-tron-gt",
+      "audi-q4-etron", "audi-q6-etron", "bmw-i4-edrive40", "bmw-i5-edrive40", "bmw-i7-xdrive60", "bmw-ix1-edrive20",
+      "bmw-ix2-edrive20", "byd-dolphin", "byd-seal", "byd-sealion-7", "citroen-e-berlingo", "citroen-e-c3",
+      "citroen-e-c4", "citroen-e-spacetourer", "cupra-born", "cupra-tavascan", "dacia-spring", "ds-no8", "fiat-500e",
+      "fiat-600e", "ford-capri", "ford-explorer", "ford-mustang-mach-e", "ford-puma-gen-e",
+      "genesis-electrified-gv70", "genesis-gv60", "honda-eny1", "hyundai-inster", "hyundai-ioniq-5",
+      "hyundai-ioniq-6", "hyundai-kona-electric", "jeep-avenger-electric", "kia-ev3", "kia-ev6", "kia-ev9",
+      "kgm-torres-evx", "leapmotor-c10", "leapmotor-t03", "lotus-eletre", "lotus-emeya",
+      "maserati-granturismo-folgore", "maserati-grecale-folgore", "maxus-mifa-9", "mercedes-benz-eqe-saloon",
+      "mercedes-benz-eqe-suv", "mercedes-benz-eqs-saloon", "mercedes-benz-eqs-suv", "mercedes-benz-eqv",
+      "mercedes-benz-g580", "mg-cyberster", "mg-mg5-ev", "mini-aceman", "mini-cooper-electric",
+      "mini-countryman-electric", "nissan-ariya", "peugeot-e-2008", "peugeot-e-208", "peugeot-e-308",
+      "peugeot-e-3008", "peugeot-e-5008", "peugeot-e-rifter", "peugeot-e-traveller", "polestar-2-long-range",
+      "polestar-3", "polestar-4", "porsche-macan-electric", "porsche-taycan", "renault-4-e-tech",
+      "renault-5-e-tech", "renault-kangoo-e-tech", "renault-megane-e-tech", "renault-scenic-e-tech",
+      "rolls-royce-spectre", "skoda-elroq", "skoda-enyaq", "smart-1", "smart-3", "subaru-solterra",
+      "tesla-model-3-rwd", "toyota-bz4x", "vauxhall-astra-electric", "vauxhall-combo-life-electric",
+      "vauxhall-corsa-electric", "vauxhall-frontera-electric", "vauxhall-grandland-electric",
+      "vauxhall-mokka-electric", "vauxhall-vivaro-life-electric", "volkswagen-id-buzz", "volkswagen-id3-pro",
+      "volkswagen-id4-pro", "volkswagen-id5-pro", "volkswagen-id7", "volvo-em90", "volvo-ex30", "volvo-ex40",
+      "volvo-ec40", "volvo-ex90", "xpeng-g6", "zeekr-x"
+    ]);
+
+    const newVehicles = [
+      { id: "bmw-i3-50-xdrive", label: "BMW i3 50 xDrive (new generation)", rangeKm: 900 },
+      { id: "bmw-i4-m60", label: "BMW i4 M60", rangeKm: 542 },
+      { id: "bmw-ix-xdrive60", label: "BMW iX xDrive60", rangeKm: 685 },
+      { id: "bmw-ix3-40", label: "BMW iX3 40", rangeKm: 533 },
+      { id: "bmw-ix3-50-xdrive", label: "BMW iX3 50 xDrive", rangeKm: 805 },
+      { id: "byd-atto-2", label: "BYD Atto 2", rangeKm: 418 },
+      { id: "byd-atto-3-evo", label: "BYD Atto 3 Evo", rangeKm: 508 },
+      { id: "byd-dolphin-surf", label: "BYD Dolphin Surf", rangeKm: 322 },
+      { id: "fiat-grande-panda", label: "Fiat Grande Panda Electric", rangeKm: 320 },
+      { id: "ford-capri-sr", label: "Ford Capri Electric Standard Range", rangeKm: 463 },
+      { id: "ford-explorer-sr", label: "Ford Explorer Electric Standard Range", rangeKm: 463 },
+      { id: "gac-aion-ut", label: "GAC Aion UT", rangeKm: 431 },
+      { id: "genesis-electrified-g80-2026", label: "Genesis Electrified G80 (2026)", rangeKm: 570 },
+      { id: "hyundai-ioniq-5-63", label: "Hyundai Ioniq 5 63 kWh", rangeKm: 439 },
+      { id: "hyundai-ioniq-9", label: "Hyundai Ioniq 9", rangeKm: 620 },
+      { id: "kia-ev2", label: "Kia EV2", rangeKm: 443 },
+      { id: "kia-ev3-sr", label: "Kia EV3 Standard Range", rangeKm: 434 },
+      { id: "kia-ev4-sr", label: "Kia EV4 Standard Range", rangeKm: 439 },
+      { id: "kia-ev4-lr", label: "Kia EV4 Long Range", rangeKm: 624 },
+      { id: "kia-ev5", label: "Kia EV5", rangeKm: 529 },
+      { id: "kia-pv5-standard", label: "Kia PV5 Passenger Standard Range", rangeKm: 294 },
+      { id: "kia-pv5-long-range", label: "Kia PV5 Passenger Long Range", rangeKm: 400 },
+      { id: "lexus-rz-350e", label: "Lexus RZ 350e (2026)", rangeKm: 568 },
+      { id: "mercedes-benz-cla-200", label: "Mercedes-Benz CLA 200 Electric", rangeKm: 530 },
+      { id: "mercedes-benz-cla-250", label: "Mercedes-Benz CLA 250+ Electric", rangeKm: 777 },
+      { id: "mercedes-benz-gla-250", label: "Mercedes-Benz GLA 250+ with EQ Technology", rangeKm: 653 },
+      { id: "mercedes-benz-glb", label: "Mercedes-Benz GLB with EQ Technology", rangeKm: 610 },
+      { id: "mercedes-benz-glc-400", label: "Mercedes-Benz GLC 400 4MATIC with EQ Technology", rangeKm: 653 },
+      { id: "mg-mg4-urban", label: "MG4 Urban 42 kWh", rangeKm: 323 },
+      { id: "mg-mg4-54", label: "MG4 54 kWh", rangeKm: 415 },
+      { id: "mg-s5-ev", label: "MG S5 EV Long Range", rangeKm: 480 },
+      { id: "mg-s5-ev-sr", label: "MG S5 EV Standard Range", rangeKm: 340 },
+      { id: "mini-aceman-e", label: "MINI Aceman E", rangeKm: 305 },
+      { id: "mini-cooper-e", label: "MINI Cooper E", rangeKm: 306 },
+      { id: "mini-countryman-e", label: "MINI Countryman E", rangeKm: 495 },
+      { id: "nissan-leaf-52", label: "Nissan Leaf 52 kWh (new generation)", rangeKm: 414 },
+      { id: "nissan-leaf-75", label: "Nissan Leaf 75 kWh (new generation)", rangeKm: 623 },
+      { id: "nissan-micra-ev", label: "Nissan Micra EV 52 kWh", rangeKm: 414 },
+      { id: "peugeot-e-3008-210", label: "Peugeot E-3008 210 (73 kWh)", rangeKm: 525 },
+      { id: "peugeot-e-5008-210", label: "Peugeot E-5008 210 (73 kWh)", rangeKm: 499 },
+      { id: "polestar-2-standard-range", label: "Polestar 2 Standard Range", rangeKm: 553 },
+      { id: "porsche-cayenne-electric", label: "Porsche Cayenne Electric", rangeKm: 642 },
+      { id: "renault-5-e-tech-40", label: "Renault 5 E-Tech Electric 40 kWh", rangeKm: 312 },
+      { id: "renault-twingo-e-tech", label: "Renault Twingo E-Tech (orders open 2027)", rangeKm: 262 },
+      { id: "skoda-elroq-50", label: "Skoda Elroq 50", rangeKm: 370 },
+      { id: "skoda-elroq-60", label: "Skoda Elroq 60", rangeKm: 450 },
+      { id: "skoda-enyaq-60", label: "Skoda Enyaq 60", rangeKm: 455 },
+      { id: "skoda-epiq", label: "Skoda Epiq", rangeKm: 438 },
+      { id: "smart-1-pro-plus", label: "Smart #1 Pro+", rangeKm: 418 },
+      { id: "smart-3-pro-plus", label: "Smart #3 Pro+", rangeKm: 434 },
+      { id: "smart-5-pro", label: "Smart #5 Pro", rangeKm: 463 },
+      { id: "smart-5-premium", label: "Smart #5 Premium", rangeKm: 589 },
+      { id: "suzuki-e-vitara-49", label: "Suzuki e Vitara 49 kWh", rangeKm: 343 },
+      { id: "suzuki-e-vitara-61", label: "Suzuki e Vitara 61 kWh", rangeKm: 426 },
+      { id: "tesla-model-3-premium-lr-awd", label: "Tesla Model 3 Premium Long Range AWD", rangeKm: 714 },
+      { id: "tesla-model-3-premium-lr-rwd", label: "Tesla Model 3 Premium Long Range RWD", rangeKm: 750 },
+      { id: "tesla-model-3-performance-2025", label: "Tesla Model 3 Performance (2025 on)", rangeKm: 599 },
+      { id: "tesla-model-y-standard", label: "Tesla Model Y Standard", rangeKm: 497 },
+      { id: "tesla-model-y-premium-lr-rwd", label: "Tesla Model Y Premium Long Range RWD", rangeKm: 608 },
+      { id: "tesla-model-y-premium-lr-awd", label: "Tesla Model Y Premium Long Range AWD", rangeKm: 623 },
+      { id: "tesla-model-y-performance", label: "Tesla Model Y Performance", rangeKm: 579 },
+      { id: "toyota-c-hr-plus-58", label: "Toyota C-HR+ 57.7 kWh", rangeKm: 457 },
+      { id: "toyota-c-hr-plus-77", label: "Toyota C-HR+ 77 kWh", rangeKm: 605 },
+      { id: "toyota-urban-cruiser-49", label: "Toyota Urban Cruiser 49 kWh", rangeKm: 343 },
+      { id: "toyota-urban-cruiser-61", label: "Toyota Urban Cruiser 61 kWh", rangeKm: 425 },
+      { id: "volkswagen-id-polo-37", label: "Volkswagen ID. Polo 37 kWh", rangeKm: 328 },
+      { id: "volkswagen-id-polo-52", label: "Volkswagen ID. Polo 52 kWh", rangeKm: 450 },
+      { id: "volkswagen-id3-neo", label: "Volkswagen ID.3 Neo 79 kWh", rangeKm: 628 },
+      { id: "volkswagen-id4-pure", label: "Volkswagen ID.4 Pure 58 kWh", rangeKm: 426 },
+      { id: "volvo-es90", label: "Volvo ES90", rangeKm: 665 },
+      { id: "volvo-ex60-p6", label: "Volvo EX60 P6", rangeKm: 612 },
+      { id: "volvo-ex60-p12", label: "Volvo EX60 P12 AWD", rangeKm: 809 },
+      { id: "zeekr-001", label: "Zeekr 001", rangeKm: 620 },
+      { id: "zeekr-7x", label: "Zeekr 7X", rangeKm: 615 }
+    ];
+
+    const byLabel = (a, b) => a.label.localeCompare(b.label, "en", { numeric: true });
+    const currentVehicles = previousVehicles
+      .filter((vehicle) => stillOnSaleIds.has(vehicle.id))
+      .concat(newVehicles)
+      .sort(byLabel);
+    const genericVehicles = previousVehicles.filter((vehicle) => vehicle.id.startsWith("generic-"));
+    const legacyVehicles = previousVehicles
+      .filter((vehicle) => !stillOnSaleIds.has(vehicle.id) && !vehicle.id.startsWith("generic-"))
+      .sort(byLabel);
+    const vehicles = [...currentVehicles, ...legacyVehicles, ...genericVehicles];
+
     const form = document.getElementById("rangeForm");
     const vehicleSelect = document.getElementById("vehicle");
     const button = document.getElementById("calculateButton");
@@ -510,19 +842,34 @@
     const marginStat = document.getElementById("marginStat");
     const tripStat = document.getElementById("tripStat");
     const statusBox = document.getElementById("status");
+    const chargerCard = document.getElementById("chargerCard");
+    const chargerSummary = document.getElementById("chargerSummary");
+    const chargerLegend = document.getElementById("chargerLegend");
+    const chargerList = document.getElementById("chargerList");
+    const chargerSpeedSelect = document.getElementById("chargerSpeed");
     const rootStyles = getComputedStyle(document.documentElement);
     const cssVar = (name) => rootStyles.getPropertyValue(name).trim();
     const successColor = cssVar("--cp-success");
     const accentColor = cssVar("--cp-accent");
     const dangerColor = cssVar("--cp-danger");
+    const warningColor = cssVar("--cp-warning");
 
-    vehicles.forEach((vehicle) => {
-      const option = document.createElement("option");
-      option.value = vehicle.id;
-      option.textContent = vehicle.label;
-      vehicleSelect.appendChild(option);
+    [
+      ["Current UK models (updated December 2026)", currentVehicles],
+      ["Legacy and earlier versions", legacyVehicles],
+      ["Generic", genericVehicles]
+    ].forEach(([groupLabel, groupVehicles]) => {
+      const group = document.createElement("optgroup");
+      group.label = groupLabel;
+      groupVehicles.forEach((vehicle) => {
+        const option = document.createElement("option");
+        option.value = vehicle.id;
+        option.textContent = vehicle.label;
+        group.appendChild(option);
+      });
+      vehicleSelect.appendChild(group);
     });
-    vehicleSelect.value = "tesla-model-3-long-range";
+    vehicleSelect.value = "tesla-model-3-premium-lr-rwd";
 
     const map = L.map("map", {
       center: [54.2, -2.7],
@@ -530,12 +877,48 @@
       scrollWheelZoom: true
     });
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap contributors"
-    }).addTo(map);
+    // OpenStreetMap's own tile servers block some embedded or referrer-less viewers with a "403 Access blocked"
+    // image (served with an image body, so it cannot be detected as an error), so Esri is the default basemap
+    // and OpenStreetMap remains selectable from the layer control.
+    const tileProviders = [
+      { name: "Street map (Esri)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", options: { maxZoom: 19, attribution: "Tiles &copy; Esri" } },
+      { name: "Topographic (Esri)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", options: { maxZoom: 19, attribution: "Tiles &copy; Esri" } },
+      { name: "OpenStreetMap", url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", options: { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" } }
+    ].map((provider) => ({ ...provider, layer: L.tileLayer(provider.url, provider.options) }));
+    const basemapControl = L.control.layers(
+      Object.fromEntries(tileProviders.map((provider) => [provider.name, provider.layer])),
+      null,
+      { position: "topright", collapsed: true }
+    ).addTo(map);
+
+    // If the active basemap fails to load any tile, move on to the next provider.
+    let activeProviderIndex = 0;
+    tileProviders.forEach((provider, index) => {
+      let errors = 0;
+      let loads = 0;
+      provider.layer.on("tileload", () => { loads += 1; });
+      provider.layer.on("tileerror", () => {
+        errors += 1;
+        if (errors >= 4 && loads === 0 && index === activeProviderIndex && index < tileProviders.length - 1) {
+          map.removeLayer(provider.layer);
+          activeProviderIndex = index + 1;
+          tileProviders[activeProviderIndex].layer.addTo(map);
+        }
+      });
+    });
+    map.on("baselayerchange", (event) => {
+      activeProviderIndex = tileProviders.findIndex((provider) => provider.layer === event.layer);
+    });
+    tileProviders[0].layer.addTo(map);
 
     const layers = L.featureGroup().addTo(map);
+    const pinLayer = L.featureGroup().addTo(map);
+    const pins = { start: null, destination: null };
+    const pinConfig = {
+      start: { label: "S", className: "", input: "startPostcode", button: "startPinButton", info: "startPinInfo", idle: "Drop start pin" },
+      destination: { label: "D", className: "destination", input: "destinationPostcode", button: "destinationPinButton", info: "destinationPinInfo", idle: "Drop destination pin" }
+    };
+    let pinMode = null;
     const coastlineUrl = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_land.geojson";
     let landGeometryPromise;
 
@@ -552,6 +935,116 @@
     function normalisePostcode(value) {
       return value.trim().replace(/\s+/g, "").toUpperCase();
     }
+
+    async function reverseLookupPostcode(lat, lon) {
+      try {
+        const response = await fetch(`https://api.postcodes.io/postcodes?lon=${lon}&lat=${lat}&limit=1`);
+        const payload = await response.json();
+        return payload.result?.[0]?.postcode || null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function setPinMode(kind) {
+      pinMode = kind;
+      map.getContainer().style.cursor = kind ? "crosshair" : "";
+      Object.entries(pinConfig).forEach(([key, config]) => {
+        const pinButton = document.getElementById(config.button);
+        pinButton.classList.toggle("active", key === kind);
+        pinButton.textContent = key === kind ? "Click the map... (cancel)" : config.idle;
+      });
+
+      if (kind) {
+        setStatus(`Click anywhere on the map to drop the ${kind} pin. You can drag a pin to fine-tune it.`);
+      }
+    }
+
+    async function refreshPinDetails(kind, pin) {
+      const config = pinConfig[kind];
+      const input = document.getElementById(config.input);
+      const info = document.getElementById(config.info);
+      info.textContent = `${pin.lat.toFixed(4)}, ${pin.lon.toFixed(4)}`;
+      pin.postcode = null;
+      input.value = "";
+
+      const postcode = await reverseLookupPostcode(pin.lat, pin.lon);
+      if (pins[kind] !== pin) {
+        return;
+      }
+
+      pin.postcode = postcode;
+      if (postcode) {
+        input.value = postcode;
+        info.textContent = `Pin near ${postcode}`;
+      }
+    }
+
+    function clearPin(kind) {
+      if (pins[kind]) {
+        pinLayer.removeLayer(pins[kind].marker);
+        pins[kind] = null;
+      }
+
+      document.getElementById(pinConfig[kind].info).textContent = "";
+    }
+
+    function placePin(kind, lat, lon) {
+      clearPin(kind);
+      const config = pinConfig[kind];
+      const marker = L.marker([lat, lon], {
+        icon: markerIcon(config.label, config.className),
+        draggable: true,
+        title: `${kind === "start" ? "Start" : "Destination"} pin (drag to move)`
+      }).addTo(pinLayer);
+      const pin = { lat, lon, postcode: null, marker };
+      pins[kind] = pin;
+
+      marker.on("dragend", () => {
+        const position = marker.getLatLng();
+        pin.lat = position.lat;
+        pin.lon = position.lng;
+        refreshPinDetails(kind, pin);
+      });
+
+      refreshPinDetails(kind, pin);
+    }
+
+    async function resolveEndpoint(kind) {
+      const config = pinConfig[kind];
+      const pin = pins[kind];
+
+      if (pin) {
+        return { postcode: pin.postcode || "Dropped pin", lat: pin.lat, lon: pin.lon };
+      }
+
+      const value = document.getElementById(config.input).value;
+      if (!value.trim()) {
+        throw new Error(`Enter a ${kind} postcode or drop a ${kind} pin on the map.`);
+      }
+
+      return lookupPostcode(value);
+    }
+
+    Object.entries(pinConfig).forEach(([kind, config]) => {
+      document.getElementById(config.button).addEventListener("click", () => {
+        setPinMode(pinMode === kind ? null : kind);
+        if (!pinMode) {
+          setStatus("Complete the form to calculate the EV range and route.");
+        }
+      });
+      document.getElementById(config.input).addEventListener("input", () => clearPin(kind));
+    });
+
+    map.on("click", (event) => {
+      if (!pinMode) {
+        return;
+      }
+
+      placePin(pinMode, event.latlng.lat, event.latlng.lng);
+      setPinMode(null);
+      setStatus("Pin dropped. Drop the other pin or enter its postcode, then calculate.");
+    });
 
     async function lookupPostcode(value) {
       const postcode = normalisePostcode(value);
@@ -695,7 +1188,132 @@
       return selected;
     }
 
-    function buildCoastlineClippedRangeFeature(origin, rangeKm, landPolygons) {
+    // Driving distance in km from the origin to each point, using the same OSRM road network as the route.
+    // Entries are null where a point cannot be reached by road.
+    async function roadDistancesKm(origin, points) {
+      const chunkSize = 90;
+      const chunks = [];
+      for (let i = 0; i < points.length; i += chunkSize) {
+        chunks.push(points.slice(i, i + chunkSize));
+      }
+
+      const fetchChunk = async (chunk) => {
+        const coords = [origin, ...chunk].map((p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`).join(";");
+        const url = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance`;
+        let lastError;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt > 0) {
+            await new Promise((resolve) => setTimeout(resolve, 1200 * attempt));
+          }
+
+          try {
+            const response = await fetch(url);
+            const payload = await response.json();
+            if (response.ok && payload.code === "Ok" && payload.distances?.[0]) {
+              return payload.distances[0].slice(1).map((metres) => (metres === null ? null : metres / 1000));
+            }
+            lastError = new Error("Road distances could not be calculated.");
+          } catch (error) {
+            lastError = error;
+          }
+        }
+
+        throw lastError;
+      };
+
+      return (await Promise.all(chunks.map(fetchChunk))).flat();
+    }
+
+    // Outline of the area reachable by road within rangeKm of driving. Straight-line reach is always shorter than
+    // road distance, so each bearing is probed at increasing radii and the radius at which the road distance
+    // reaches rangeKm becomes the boundary. This keeps the green area consistent with the route and chargers.
+    async function estimateRoadReach(origin, rangeKm) {
+      const bearingCount = 48;
+      const stepCount = 8;
+      const probes = [];
+
+      for (let b = 0; b < bearingCount; b++) {
+        for (let k = 1; k <= stepCount; k++) {
+          const [lon, lat] = turf.destination([origin.lon, origin.lat], rangeKm * k / stepCount, b * 360 / bearingCount, { units: "kilometers" }).geometry.coordinates;
+          probes.push({ lon, lat });
+        }
+      }
+
+      let distances;
+      try {
+        distances = await roadDistancesKm(origin, probes);
+      } catch (error) {
+        // Without road distances, fall back to a typical UK road-to-straight-line ratio.
+        return { radii: new Array(bearingCount).fill(rangeKm / 1.3), method: "estimated" };
+      }
+
+      const radii = [];
+      for (let b = 0; b < bearingCount; b++) {
+        let previousRadius = 0;
+        let previousDistance = 0;
+        let radius = rangeKm;
+
+        for (let k = 1; k <= stepCount; k++) {
+          const probeRadius = rangeKm * k / stepCount;
+          const distance = distances[b * stepCount + k - 1];
+
+          if (distance === null) {
+            radius = previousRadius + (probeRadius - previousRadius) * 0.5;
+            break;
+          }
+
+          if (distance > rangeKm) {
+            radius = previousRadius + (probeRadius - previousRadius) * (rangeKm - previousDistance) / (distance - previousDistance);
+            break;
+          }
+
+          previousRadius = probeRadius;
+          previousDistance = distance;
+        }
+
+        radii.push(Math.max(radius, rangeKm * 0.03));
+      }
+
+      const smoothed = radii.map((radius, i) =>
+        (radii[(i + bearingCount - 1) % bearingCount] + 2 * radius + radii[(i + 1) % bearingCount]) / 4);
+
+      return { radii: smoothed, method: "road" };
+    }
+
+    // Builds the outline from the per-bearing radii. Anchor points (the route's range point and the chargers that
+    // were confirmed reachable by road) are always kept inside the outline, so the map never contradicts them.
+    function buildRangeShape(origin, reach, anchors) {
+      const bearingCount = reach.radii.length;
+      const subdivisions = 4;
+      const total = bearingCount * subdivisions;
+      const samples = [];
+
+      for (let i = 0; i < bearingCount; i++) {
+        for (let s = 0; s < subdivisions; s++) {
+          const t = s / subdivisions;
+          samples.push(reach.radii[i] + (reach.radii[(i + 1) % bearingCount] - reach.radii[i]) * t);
+        }
+      }
+
+      anchors.forEach((anchor) => {
+        const distance = haversineKm(origin.lat, origin.lon, anchor.lat, anchor.lon) * 1.01 + 0.5;
+        const bearing = (turf.bearing([origin.lon, origin.lat], [anchor.lon, anchor.lat]) + 360) % 360;
+        const centre = Math.round(bearing / 360 * total);
+        for (let offset = -1; offset <= 1; offset++) {
+          const index = (centre + offset + total) % total;
+          samples[index] = Math.max(samples[index], distance);
+        }
+      });
+
+      const ring = samples.map((radius, i) =>
+        turf.destination([origin.lon, origin.lat], radius, i * 360 / total, { units: "kilometers" }).geometry.coordinates);
+      ring.push(ring[0]);
+
+      return turf.polygon([ring]);
+    }
+
+    function buildCoastlineClippedRangeFeature(rangeShape, landPolygons) {
       if (!window.turf) {
         throw new Error("The map geometry engine could not be loaded.");
       }
@@ -703,17 +1321,364 @@
       const landFeature = landPolygons.length === 1
         ? turf.polygon(landPolygons[0])
         : turf.multiPolygon(landPolygons);
-      const rangeDisk = turf.circle([origin.lon, origin.lat], rangeKm, {
-        steps: 720,
-        units: "kilometers"
-      });
-      const clippedFeature = turf.intersect(landFeature, rangeDisk);
+      const clippedFeature = turf.intersect(landFeature, rangeShape);
 
       if (!clippedFeature) {
         throw new Error("The EV range does not overlap the selected UK coastline area.");
       }
 
       return clippedFeature;
+    }
+
+    const overpassEndpoints = [
+      "https://overpass-api.de/api/interpreter",
+      "https://overpass.private.coffee/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter"
+    ];
+
+    const chargerVendors = [
+      { name: "Tesla", re: /tesla/i, color: "#e31937", rapid: true },
+      { name: "InstaVolt", re: /insta\s?volt/i, color: "#00a3e0", rapid: true },
+      { name: "Gridserve / Electric Highway", re: /gridserve|electric\s?highway|ecotricity/i, color: "#7ab800", rapid: true },
+      { name: "bp pulse", re: /bp\s?pulse|chargemaster|\baral\b/i, color: "#009a44", rapid: true },
+      { name: "IONITY", re: /ionity/i, color: "#0b1d51", rapid: true },
+      { name: "Shell Recharge", re: /shell|ubitricity/i, color: "#f2b705", rapid: true },
+      { name: "Osprey", re: /osprey/i, color: "#e8731a", rapid: true },
+      { name: "Fastned", re: /fastned/i, color: "#ffd100", rapid: true },
+      { name: "MFG EV Power", re: /\bmfg\b/i, color: "#6f2da8", rapid: true },
+      { name: "Pod Point", re: /pod[\s-]?point/i, color: "#12a8a0", rapid: false },
+      { name: "ChargePlace Scotland", re: /chargeplace/i, color: "#005eb8", rapid: false },
+      { name: "Char.gy", re: /char\.?gy/i, color: "#ff5a9d", rapid: false },
+      { name: "Believ", re: /believ/i, color: "#2dbd6e", rapid: false },
+      { name: "EVBox", re: /evbox/i, color: "#8a8d91", rapid: false }
+    ];
+    const otherVendor = { name: "Other networks", color: "#6b7280", rapid: false };
+
+    const chargerAccessExcluded = new Set(["private", "no", "permit", "members"]);
+
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+    }[char]));
+
+    function haversineKm(aLat, aLon, bLat, bLon) {
+      const toRad = Math.PI / 180;
+      const dLat = (bLat - aLat) * toRad;
+      const dLon = (bLon - aLon) * toRad;
+      const h = Math.sin(dLat / 2) ** 2 +
+        Math.cos(aLat * toRad) * Math.cos(bLat * toRad) * Math.sin(dLon / 2) ** 2;
+      return 12742 * Math.asin(Math.sqrt(h));
+    }
+
+    function hasSocket(tags, key) {
+      const value = tags[`socket:${key}`];
+      return value !== undefined && value !== "no" && value !== "0";
+    }
+
+    function maxOutputKw(tags) {
+      let max = 0;
+      Object.entries(tags).forEach(([key, value]) => {
+        if (!/output$/.test(key) && key !== "charge_rate") {
+          return;
+        }
+
+        String(value).split(";").forEach((part) => {
+          const match = part.match(/(\d+(?:[.,]\d+)?)\s*(kw|w)?/i);
+          if (!match) {
+            return;
+          }
+
+          let kw = parseFloat(match[1].replace(",", "."));
+          if (match[2] && match[2].toLowerCase() === "w") {
+            kw /= 1000;
+          }
+
+          if (kw > 0 && kw <= 500) {
+            max = Math.max(max, kw);
+          }
+        });
+      });
+      return max || null;
+    }
+
+    function classifyCharger(element) {
+      const tags = element.tags || {};
+      const lat = element.lat ?? element.center?.lat;
+      const lon = element.lon ?? element.center?.lon;
+      const identity = [tags.network, tags.operator, tags.brand, tags.name].filter(Boolean).join(" ");
+      const vendor = chargerVendors.find((candidate) => candidate.re.test(identity)) || otherVendor;
+      const isTesla = vendor.name === "Tesla" || hasSocket(tags, "tesla_supercharger") || hasSocket(tags, "tesla_destination");
+      const hasCcs = hasSocket(tags, "type2_combo") || hasSocket(tags, "ccs");
+      const hasDc = hasCcs || hasSocket(tags, "chademo") || hasSocket(tags, "tesla_supercharger");
+      const access = (tags.access || "").toLowerCase();
+      const teslaOnlyCondition = /tesla/i.test(tags["access:conditional"] || "");
+      // A Tesla site is only usable by other makes when it has CCS plugs and is not restricted to Tesla vehicles.
+      const teslaOnly = isTesla && !(hasCcs && !teslaOnlyCondition);
+
+      let powerKw = maxOutputKw(tags);
+      let powerEstimated = false;
+      if (!powerKw && (hasDc || vendor.rapid)) {
+        powerKw = 50;
+        powerEstimated = true;
+      }
+
+      const sockets = [];
+      if (hasSocket(tags, "tesla_supercharger")) sockets.push("Tesla");
+      if (hasCcs) sockets.push("CCS");
+      if (hasSocket(tags, "chademo")) sockets.push("CHAdeMO");
+      if (hasSocket(tags, "type2")) sockets.push("Type 2");
+
+      return {
+        lat,
+        lon,
+        id: `${element.type}/${element.id}`,
+        name: tags.name || tags.brand || tags.operator || tags.network || "Charge point",
+        vendor,
+        operator: tags.operator || tags.network || tags.brand || vendor.name,
+        isTesla,
+        teslaOnly,
+        denied: chargerAccessExcluded.has(access),
+        access,
+        powerKw,
+        powerEstimated,
+        sockets,
+        capacity: tags.capacity || ""
+      };
+    }
+
+    function routeLengths(coordinates) {
+      const cumulative = [0];
+      for (let i = 1; i < coordinates.length; i++) {
+        cumulative.push(cumulative[i - 1] + haversineKm(coordinates[i - 1][1], coordinates[i - 1][0], coordinates[i][1], coordinates[i][0]));
+      }
+      return cumulative;
+    }
+
+    function pointAtRouteDistance(coordinates, cumulative, distanceKm) {
+      const target = Math.max(0, Math.min(distanceKm, cumulative[cumulative.length - 1]));
+      let i = 1;
+      while (i < cumulative.length - 1 && cumulative[i] < target) {
+        i++;
+      }
+
+      const span = cumulative[i] - cumulative[i - 1] || 1;
+      const t = (target - cumulative[i - 1]) / span;
+      return [
+        coordinates[i - 1][0] + (coordinates[i][0] - coordinates[i - 1][0]) * t,
+        coordinates[i - 1][1] + (coordinates[i][1] - coordinates[i - 1][1]) * t
+      ];
+    }
+
+    // Distance along the route at which the battery runs out: the route distance equals the usable range.
+    function findRangeEdge(route, usableRangeKm) {
+      const coordinates = route.geometry.coordinates;
+      const cumulative = routeLengths(coordinates);
+      const edgeKm = Math.min(usableRangeKm, cumulative[cumulative.length - 1]);
+
+      return { edgeKm, coordinates, cumulative };
+    }
+
+    async function queryOverpass(query) {
+      let lastError;
+
+      for (let round = 0; round < 5; round++) {
+        if (round > 0) {
+          setStatus("The public charger service is busy. Retrying...");
+          await new Promise((resolve) => setTimeout(resolve, 4000 * round));
+        }
+
+        for (const endpoint of overpassEndpoints) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 90000);
+
+          try {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+              body: `data=${encodeURIComponent(query)}`,
+              signal: controller.signal
+            });
+            const payload = await response.json();
+
+            if (response.ok && Array.isArray(payload.elements)) {
+              return payload.elements;
+            }
+
+            lastError = new Error("Charger service returned an error.");
+          } catch (error) {
+            lastError = error;
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      }
+
+      throw lastError || new Error("Charger data could not be loaded.");
+    }
+
+    async function findChargersNearRangeEdge({ route, start, usableRangeKm, isTeslaVehicle, minPowerKw }) {
+      const { edgeKm, coordinates, cumulative } = findRangeEdge(route, usableRangeKm);
+      const edgePoint = pointAtRouteDistance(coordinates, cumulative, edgeKm);
+      const searches = [
+        { windowKm: Math.min(80, Math.max(30, usableRangeKm * 0.2)), radiusM: 8000 },
+        { windowKm: Math.min(160, Math.max(60, usableRangeKm * 0.4)), radiusM: 15000 }
+      ];
+      let result = { chargers: [], hiddenTesla: 0 };
+      let windowKm = searches[0].windowKm;
+
+      for (const search of searches) {
+        windowKm = search.windowKm;
+        const fromKm = Math.max(0, edgeKm - search.windowKm);
+        const polyline = [];
+        for (let km = fromKm; km < edgeKm; km += 5) {
+          polyline.push(pointAtRouteDistance(coordinates, cumulative, km));
+        }
+        polyline.push(edgePoint);
+
+        const around = polyline.map((coord) => `${coord[1].toFixed(5)},${coord[0].toFixed(5)}`).join(",");
+        const elements = await queryOverpass(
+          `[out:json][timeout:25];nwr["amenity"="charging_station"](around:${search.radiusM},${around});out center tags;`
+        );
+
+        let hiddenTesla = 0;
+        let candidates = elements
+          .map(classifyCharger)
+          .filter((charger) => Number.isFinite(charger.lat) && Number.isFinite(charger.lon))
+          .filter((charger) => !charger.denied)
+          .filter((charger) => {
+            if (!isTeslaVehicle && charger.teslaOnly) {
+              hiddenTesla++;
+              return false;
+            }
+            return true;
+          })
+          .filter((charger) => minPowerKw === 0 || (charger.powerKw !== null && charger.powerKw >= minPowerKw))
+          .map((charger) => ({
+            ...charger,
+            edgeDistanceKm: haversineKm(charger.lat, charger.lon, edgePoint[1], edgePoint[0]),
+            roadKm: null,
+            remainingKm: null
+          }))
+          .sort((a, b) => a.edgeDistanceKm - b.edgeDistanceKm)
+          .slice(0, 180);
+
+        // A charger counts as inside the range only if its driving distance from the start is within the usable range.
+        try {
+          const roadKm = await roadDistancesKm(start, candidates);
+          candidates = candidates
+            .map((charger, i) => ({ ...charger, roadKm: roadKm[i], remainingKm: roadKm[i] === null ? null : usableRangeKm - roadKm[i] }))
+            .filter((charger) => charger.remainingKm !== null && charger.remainingKm >= 0)
+            .sort((a, b) => a.remainingKm - b.remainingKm);
+        } catch (error) {
+          candidates = candidates.filter((charger) => haversineKm(start.lat, start.lon, charger.lat, charger.lon) <= usableRangeKm / 1.3);
+        }
+
+        const chargers = candidates;
+
+        result = { chargers, hiddenTesla };
+        if (chargers.length >= 5) {
+          break;
+        }
+      }
+
+      const fromKm = Math.max(0, edgeKm - windowKm);
+      const stretch = [];
+      for (let km = fromKm; km < edgeKm; km += 2) {
+        stretch.push(pointAtRouteDistance(coordinates, cumulative, km));
+      }
+      stretch.push(edgePoint);
+
+      return { ...result, edgePoint, edgeKm, stretch };
+    }
+
+    function chargerPopup(charger) {
+      const power = charger.powerKw
+        ? `${charger.powerEstimated ? "~" : ""}${Math.round(charger.powerKw)} kW${charger.powerEstimated ? " (estimated)" : ""}`
+        : "Unknown";
+      const accessLabel = charger.access === "customers" ? "Customers only" : "Public";
+      const directions = `https://www.google.com/maps/dir/?api=1&destination=${charger.lat},${charger.lon}`;
+
+      return `<strong>${escapeHtml(charger.name)}</strong><br>` +
+        `${escapeHtml(charger.vendor === otherVendor ? charger.operator : charger.vendor.name)}<br>` +
+        `Power: ${power}${charger.capacity ? ` &middot; ${escapeHtml(charger.capacity)} bays` : ""}<br>` +
+        `${charger.sockets.length ? `Connectors: ${escapeHtml(charger.sockets.join(", "))}<br>` : ""}` +
+        `Access: ${accessLabel}<br>` +
+        `${charger.roadKm === null
+          ? `${formatMiles(charger.edgeDistanceKm)} from the range edge`
+          : `${formatMiles(charger.roadKm)} by road from the start &middot; about ${formatMiles(charger.remainingKm)} of range left on arrival`}<br>` +
+        `<a href="${directions}" target="_blank" rel="noopener">Directions</a>`;
+    }
+
+    function renderChargers(result, isTeslaVehicle, minPowerKw) {
+      const maxMarkers = 60;
+      const shown = result.chargers.slice(0, maxMarkers);
+      const markers = new Map();
+
+      L.polyline(result.stretch.map((coord) => [coord[1], coord[0]]), {
+        color: warningColor,
+        weight: 9,
+        opacity: 0.55,
+        dashArray: "2 10",
+        interactive: false
+      }).addTo(layers);
+
+      L.marker([result.edgePoint[1], result.edgePoint[0]], { icon: markerIcon("E", "edge") })
+        .addTo(layers)
+        .bindPopup("<strong>Estimated edge of range</strong><br>Where the battery runs out along this route");
+
+      shown.forEach((charger) => {
+        const marker = L.circleMarker([charger.lat, charger.lon], {
+          radius: 8,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: charger.vendor.color,
+          fillOpacity: 0.95
+        }).addTo(layers).bindPopup(chargerPopup(charger));
+        markers.set(charger.id, marker);
+      });
+
+      const usedVendors = [...new Map(shown.map((charger) => [charger.vendor.name, charger.vendor])).values()];
+      chargerLegend.innerHTML = usedVendors
+        .map((vendor) => `<span><i class="dot" style="background:${vendor.color}"></i>${escapeHtml(vendor.name)}</span>`)
+        .join("");
+
+      chargerList.innerHTML = "";
+      shown.slice(0, 8).forEach((charger) => {
+        const item = document.createElement("li");
+        item.tabIndex = 0;
+        item.innerHTML = `<i class="dot" style="background:${charger.vendor.color}"></i><div>` +
+          `<strong>${escapeHtml(charger.name)}</strong>` +
+          `<small>${escapeHtml(charger.vendor === otherVendor ? charger.operator : charger.vendor.name)}` +
+          `${charger.powerKw ? ` &middot; ${charger.powerEstimated ? "~" : ""}${Math.round(charger.powerKw)} kW` : ""}` +
+          ` &middot; ${charger.roadKm === null ? `${formatMiles(charger.edgeDistanceKm)} from edge` : `${formatMiles(charger.roadKm)} by road &middot; ${formatMiles(charger.remainingKm)} left`}</small></div>`;
+        const focus = () => {
+          map.setView([charger.lat, charger.lon], Math.max(map.getZoom(), 12));
+          markers.get(charger.id).openPopup();
+        };
+        item.addEventListener("click", focus);
+        item.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            focus();
+          }
+        });
+        chargerList.appendChild(item);
+      });
+
+      const notes = [];
+      if (!shown.length) {
+        notes.push(minPowerKw ? "No matching public chargers were found near the edge of your range. Try a lower charger speed." : "No public chargers were found near the edge of your range.");
+      } else {
+        notes.push(`Showing ${shown.length} public charger${shown.length === 1 ? "" : "s"} that can be reached by road within your usable range, closest to where the battery runs out (marked E). Listed with the least range remaining first.`);
+      }
+
+      if (!isTeslaVehicle) {
+        notes.push(result.hiddenTesla
+          ? `${result.hiddenTesla} Tesla-only charger${result.hiddenTesla === 1 ? "" : "s"} hidden because the selected vehicle is not a Tesla.`
+          : "Tesla-only chargers are excluded for non-Tesla vehicles.");
+      }
+
+      chargerSummary.textContent = notes.join(" ");
+      chargerCard.hidden = false;
     }
 
     function kmToMiles(km) {
@@ -746,7 +1711,10 @@
       button.disabled = true;
       button.textContent = "Calculating...";
       layers.clearLayers();
-      setStatus("Looking up postcodes and calculating the driving route...");
+      pinLayer.clearLayers();
+      setPinMode(null);
+      chargerCard.hidden = true;
+      setStatus("Looking up locations and calculating the driving route...");
 
       try {
         const selectedVehicle = vehicles.find((vehicle) => vehicle.id === vehicleSelect.value);
@@ -757,8 +1725,8 @@
         }
 
         const [start, destination] = await Promise.all([
-          lookupPostcode(document.getElementById("startPostcode").value),
-          lookupPostcode(document.getElementById("destinationPostcode").value)
+          resolveEndpoint("start"),
+          resolveEndpoint("destination")
         ]);
         setStatus("Loading detailed coastline geometry and calculating the driving route...");
         const [route, landPolygons] = await Promise.all([
@@ -770,7 +1738,35 @@
         const marginKm = usableRangeKm - routeDistanceKm;
         const marginPercent = (marginKm / usableRangeKm) * 100;
 
-        const rangeFeature = buildCoastlineClippedRangeFeature(start, usableRangeKm, landPolygons);
+        setStatus("Calculating road-distance reach...");
+        const reach = await estimateRoadReach(start, usableRangeKm);
+        const isTeslaVehicle = selectedVehicle.id.startsWith("tesla-");
+        const minPowerKw = Number(chargerSpeedSelect.value);
+        let chargerResult = null;
+        let chargerFailed = false;
+
+        if (marginKm < 0) {
+          setStatus("Destination is outside your range. Searching for public chargers near the edge of the range...");
+          try {
+            chargerResult = await findChargersNearRangeEdge({ route, start, usableRangeKm, isTeslaVehicle, minPowerKw });
+          } catch (chargerError) {
+            chargerFailed = true;
+          }
+        }
+
+        const anchors = chargerResult
+          ? [{ lon: chargerResult.edgePoint[0], lat: chargerResult.edgePoint[1] }, ...chargerResult.chargers.slice(0, 60)]
+          : [];
+        let rangeFeature = buildCoastlineClippedRangeFeature(buildRangeShape(start, reach, anchors), landPolygons);
+        // The coastline clip can trim estuary-side chargers that are genuinely within road range, so keep them inside the drawn area.
+        anchors.forEach((anchor) => {
+          const point = turf.point([anchor.lon, anchor.lat]);
+          if (!turf.booleanPointInPolygon(point, rangeFeature)) {
+            try {
+              rangeFeature = turf.union(rangeFeature, turf.buffer(point, 0.6, { units: "kilometers" })) || rangeFeature;
+            } catch (unionError) { /* keep the clipped shape */ }
+          }
+        });
         L.geoJSON(rangeFeature, {
           style: {
             color: successColor,
@@ -779,7 +1775,10 @@
             opacity: 0.7,
             weight: 2
           }
-        }).addTo(layers).bindPopup(`Estimated maximum reachable area clipped to the UK and Ireland coastlines: ${formatMiles(usableRangeKm)}`);
+        }).addTo(layers).bindPopup(reach.method === "road"
+          ? `Estimated maximum area reachable by road within ${formatMiles(usableRangeKm)} of driving, clipped to the UK and Ireland coastlines`
+          : `Approximate reach (road distance service unavailable): about ${formatMiles(usableRangeKm / 1.3)} in a straight line`)
+          .bringToBack();
 
         landPolygons.forEach((landPolygon) => {
           L.polyline(landPolygon[0].map((coord) => [coord[1], coord[0]]), {
@@ -806,6 +1805,21 @@
           .addTo(layers)
           .bindPopup(`<strong>Destination</strong><br>${destination.postcode}`);
 
+        let chargerNote = "";
+
+        if (chargerResult) {
+          renderChargers(chargerResult, isTeslaVehicle, minPowerKw);
+          chargerNote = chargerResult.chargers.length
+            ? ` ${Math.min(chargerResult.chargers.length, 60)} public charger${chargerResult.chargers.length === 1 ? "" : "s"} shown near the edge of your range.`
+            : " No matching public chargers were found near the edge of your range.";
+        } else if (chargerFailed) {
+          chargerSummary.textContent = "Public charger data could not be loaded right now. Please try again shortly.";
+          chargerLegend.innerHTML = "";
+          chargerList.innerHTML = "";
+          chargerCard.hidden = false;
+          chargerNote = " Charger data could not be loaded.";
+        }
+
         const bounds = layers.getBounds();
         if (bounds.isValid()) {
           map.fitBounds(bounds.pad(0.16));
@@ -822,7 +1836,7 @@
           const shortfall = Math.abs(marginKm);
           const chargeStops = Math.max(1, Math.ceil(routeDistanceKm / usableRangeKm) - 1);
           tripStat.textContent = "Charging needed";
-          setStatus(`This route is longer than the estimated usable range by about ${formatMiles(shortfall)}. Plan at least ${chargeStops} charging stop${chargeStops === 1 ? "" : "s"} along the route.`, "warn");
+          setStatus(`This route is longer than the estimated usable range by about ${formatMiles(shortfall)}. Plan at least ${chargeStops} charging stop${chargeStops === 1 ? "" : "s"} along the route.${chargerNote}`, "warn");
         }
       } catch (error) {
         resetStats();
@@ -835,6 +1849,15 @@
     }
 
     form.addEventListener("submit", calculate);
+
+    const aboutDialog = document.getElementById("aboutDialog");
+    document.getElementById("aboutButton").addEventListener("click", () => aboutDialog.showModal());
+    document.getElementById("aboutClose").addEventListener("click", () => aboutDialog.close());
+    aboutDialog.addEventListener("click", (event) => {
+      if (event.target === aboutDialog) {
+        aboutDialog.close();
+      }
+    });
   </script>
 </body>
 </html>
